@@ -13,3 +13,4 @@ analysis/*.json
 analysis/*.zip
 analysis/*.txt
 analysis/resamples/
+visualization/_renders/
