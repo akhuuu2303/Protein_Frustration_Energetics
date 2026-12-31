@@ -2,7 +2,7 @@
 
 **An exploratory computational study of native contact energetics, mutational coupling and residue-order asymmetry in protein stability landscapes.**
 
-Akhurath Ganapathy · December 2026
+
 
 ## Research question
 
