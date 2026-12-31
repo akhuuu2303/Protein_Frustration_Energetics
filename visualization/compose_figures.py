@@ -1,324 +1,456 @@
-"""Compose exact structural figures and graphical abstract from selected archived values."""
+"""Compose the structural figures and graphical abstract from archived values.
 
+Run render_structures.py first. Nothing is refitted: every plotted value comes from data/.
+"""
+
+import json
 from pathlib import Path
 
 import matplotlib
-import numpy as np
-import pandas as pd
 
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
-from matplotlib.colors import LinearSegmentedColormap, TwoSlopeNorm
-from matplotlib.patches import FancyArrowPatch, FancyBboxPatch
+import numpy as np
+import pandas as pd
+from matplotlib.colors import LinearSegmentedColormap, to_rgb
+from matplotlib.font_manager import fontManager
+from matplotlib.patches import FancyArrowPatch, Patch, Rectangle
 from PIL import Image
 
 ROOT = Path(__file__).resolve().parent
 OUT = ROOT.parent / "figures"
-OUT.mkdir(exist_ok=True)
-d = ROOT / "data"
-t = pd.read_csv(d / "selected_contacts.csv")
-g = pd.read_csv(d / "coupling_grid.csv")
-w = pd.read_csv(d / "cycle.csv").iloc[0]
-audit = pd.read_csv(d / "cycle_audit.csv").iloc[0]
-AA = list("ARNDCQEGHILKMFPSTWYV")
-navy = "#153247"
-muted = "#526777"
-teal = "#08787b"
-rust = "#bf3b24"
-light = "#eaf1f3"
-cm = LinearSegmentedColormap.from_list(
-    "pref", [(0.75, 0.23, 0.14), (0.83, 0.85, 0.85), (0.03, 0.45, 0.48)]
+DATA = ROOT / "data"
+RENDERS = ROOT / "_renders"
+contacts = pd.read_csv(DATA / "selected_contacts.csv")
+grid = pd.read_csv(DATA / "coupling_grid.csv")
+cycle = pd.read_csv(DATA / "cycle.csv").iloc[0]
+audit = pd.read_csv(DATA / "cycle_audit.csv").iloc[0]
+anchors = json.loads((RENDERS / "anchors.json").read_text())
+
+navy, muted = "#153247", "#526777"
+site_light = ["#7dbbff", "#ffb35c"]  # the same sites as text on black
+site_text = ["#1f5c9e", "#a85207"]
+diverging = LinearSegmentedColormap.from_list(
+    "preference", [(0.75, 0.23, 0.14), (0.95, 0.95, 0.93), (0.03, 0.45, 0.48)]
 )
-hm = LinearSegmentedColormap.from_list("energy", ["#ad3e2d", "#faf9f6", "#08787b"])
+contact_map = LinearSegmentedColormap.from_list(
+    "contact", [(0.86, 0.33, 0.22), (0.80, 0.80, 0.78), (0.08, 0.60, 0.60)]
+)
+CLASSES = ["AVILMC", "FWY", "STNQHGP", "KR", "DE"]
+AA = list("".join(CLASSES))
+TITLE, LABEL, SMALL = 11, 10, 9
+
+# Label positions for the fixed camera views: image fractions for 2KGT, pixel shifts for close-ups.
+RESIDUE_LABELS = {
+    "W9": (0.705, 0.215),
+    "D10": (0.475, 0.078),
+    "F11": (0.475, 0.335),
+    "S13": (0.405, 0.362),
+    "S20": (0.335, 0.245),
+    "R22": (0.165, 0.135),
+    "D25": (0.230, 0.350),
+    "K32": (0.715, 0.707),
+    "E33": (0.800, 0.672),
+    "W37": (0.750, 0.566),
+    "T40": (0.420, 0.700),
+    "Q51": (0.325, 0.757),
+    "Y53": (0.572, 0.675),
+    "Y58": (0.662, 0.132),
+}
+SITE_SHIFT = {"1CSQ": [(-260, 20), (60, -110)], "2JTV": [(215, 0), (170, -85)]}
+DISTANCE_SHIFT = {"1CSQ": (95, 75), "2JTV": (60, 65)}
 plt.rcParams.update(
     {
         "font.family": "DejaVu Sans",
-        "font.size": 11,
+        "font.size": LABEL,
         "text.color": navy,
         "axes.labelcolor": navy,
         "axes.titlecolor": navy,
+        "axes.titlesize": TITLE,
+        "axes.titlelocation": "left",
         "xtick.color": muted,
         "ytick.color": muted,
+        "xtick.labelsize": SMALL,
+        "ytick.labelsize": SMALL,
         "axes.spines.top": False,
         "axes.spines.right": False,
     }
 )
 
 
-def header(fig, title, sub):
-    fig.text(0.04, 0.95, title, fontsize=22, fontweight="bold", va="top")
-    fig.text(0.04, 0.895, sub, fontsize=11.4, color=muted, va="top")
-
-
-def foot(fig, text):
-    fig.text(0.04, 0.035, text, fontsize=10, color=muted, va="bottom")
-
-
-def img(ax, name):
-    im = Image.open(ROOT / "_renders" / (name + ".png")).convert("RGBA")
-    box = im.getchannel("A").getbbox()
-    if box:
-        im = im.crop(box)
-    ax.imshow(im)
+def render(fig, box, name, title="", crop=True, pad=0.0):
+    """Show a render on a black panel; also return a map from image fractions to its pixels."""
+    panel = fig.add_axes(box, facecolor="black", xticks=[], yticks=[])
+    panel.spines[:].set_visible(False)
+    panel.set_title(title)
+    x, y, w, h = box
+    ax = fig.add_axes([x + pad * w, y + pad * h, w * (1 - 2 * pad), h * (1 - 2 * pad)])
+    im = Image.open(RENDERS / f"{name}.png").convert("RGBA")
+    w, h = im.size
+    x0, y0, x1, y1 = im.getchannel("A").getbbox() if crop else (0, 0, w, h)
+    ax.imshow(im.crop((x0, y0, x1, y1)), interpolation="lanczos")
     ax.axis("off")
+    return ax, lambda p: (p[0] * w - x0, (1 - p[1]) * h - y0)
 
 
-def save(fig, name):
-    fig.savefig(OUT / name, dpi=145, facecolor="white", bbox_inches=None)
-    plt.close(fig)
+def save(fig, name, dpi=220):
+    fig.savefig(OUT / name, dpi=dpi, facecolor="white")
+    return fig
 
 
 def matrix(col):
-    return g.pivot(index="u", columns="v", values=col).reindex(index=AA, columns=AA)
+    return grid.pivot(index="u", columns="v", values=col).reindex(index=AA, columns=AA)
 
 
-def heat(ax, col, title, units, ticks=True):
+def preference_legend(fig, x, y):
+    """Color key for native preference, centered at the foot of a figure."""
+    handles = [
+        Patch(color=contact_map(1.0), label="Favored native contact"),
+        Patch(color=contact_map(0.0), label="Disfavored native contact"),
+    ]
+    fig.legend(
+        handles=handles, loc="center", bbox_to_anchor=(x, y), ncols=2, frameon=False, fontsize=LABEL
+    )
+
+
+def contact_figure():
+    """2KGT: every scored contact on the fold, keyed by number to its score."""
+    p = contacts[contacts.domain == "2KGT.pdb"].sort_values("Z", ascending=False)
+    p = p.reset_index(drop=True)
+    fig = plt.figure(figsize=(9, 5.3))
+    title = "Where the nine scored contacts sit"
+    ax, at = render(fig, [0.02, 0.10, 0.56, 0.82], "2KGT", title, pad=0.05)
+    for label, place in RESIDUE_LABELS.items():
+        ax.text(*at(place), label, ha="center", va="center", fontsize=SMALL, color="white", **HALO)
+    for k, r in p.iterrows():
+        x, y = at(anchors["2KGT"][f"{r.aa[0]}{r.i}{r.aa[1]}{r.j}"])
+        ax.text(x, y, k + 1, **badge(r.Z, edge="white"))
+
+    ax = fig.add_axes([0.70, 0.20, 0.28, 0.72])
+    y = np.arange(len(p))
+    ax.barh(y, p.Z, color=contact_map(np.clip((p.Z + 1.7) / 3.4, 0, 1)), height=0.66)
+    ax.axvline(0, color=muted, lw=0.8)
+    for k, r in p.iterrows():
+        ax.text(-2.05, k, k + 1, **badge(r.Z))
+    ax.set_yticks(y, [f"{r.aa[0]}{r.i}–{r.aa[1]}{r.j}" for r in p.itertuples()])
+    ax.tick_params(axis="y", length=0, pad=26, colors=navy)
+    ax.set(ylim=(8.6, -0.6), xlim=(-1.8, 1.8), xticks=[-1.5, -0.75, 0, 0.75, 1.5])
+    ax.set_xlabel("Native preference Z (unitless)")
+    ax.grid(axis="x", alpha=0.2)
+    ax.set_axisbelow(True)
+    ax.spines["left"].set_visible(False)
+    ax.set_title("Model score for each contact")
+    preference_legend(fig, 0.5, 0.045)
+    return save(fig, "structural_contact_map.png")
+
+
+HALO = dict(bbox=dict(boxstyle="round,pad=0.12", fc="black", ec="none", alpha=0.65))
+
+
+def badge(z, edge=navy):
+    """Numbered disc in the contact's color, with legible text."""
+    fc = contact_map(np.clip((z + 1.7) / 3.4, 0, 1))
+    dark = np.dot(to_rgb(fc), (0.299, 0.587, 0.114)) < 0.5
+    return dict(
+        ha="center",
+        va="center",
+        fontsize=SMALL,
+        fontweight="bold",
+        color="white" if dark else navy,
+        clip_on=False,
+        bbox=dict(boxstyle="circle,pad=0.22", fc=fc, ec=edge, lw=0.8),
+    )
+
+
+def structure_row(fig, name, labels, boxes, title, zoom_title, shifts):
+    """Whole fold with the close-up region boxed, beside the close-up."""
+    fold, close = anchors[name]["fold"], anchors[name]["close"]
+    ax, at = render(fig, boxes[0], f"{name}_fold", title, pad=0.04)
+    height = Image.open(RENDERS / f"{name}_fold.png").height
+    x, y = at(fold["centre"])
+    r = close["half"] / fold["half"] * height / 2
+    ax.add_patch(
+        Rectangle(
+            (x - r * 1.133, y - r), 2.267 * r, 2 * r, fill=False, ec="white", lw=1, clip_on=False
+        )
+    )
+    ax2, at = render(fig, boxes[1], f"{name}_close", zoom_title, crop=False)
+    for p, text, color, shift in zip(close["sites"], labels, site_light, shifts):
+        x, y = np.array(at(p)) + shift
+        ax2.text(x, y, text, color=color, fontweight="bold", ha="center", va="center", **HALO)
+    return ax2, at
+
+
+def heat(fig, box, cax, col, title, units, native):
     m = matrix(col)
     lim = np.nanmax(np.abs(m.values))
-    im = ax.imshow(m, cmap=hm, norm=TwoSlopeNorm(vcenter=0, vmin=-lim, vmax=lim))
-    ax.set_title(title, fontsize=12, fontweight="bold", pad=9)
-    ax.set_xticks(range(20), AA, fontsize=7)
-    ax.set_yticks(range(20), AA, fontsize=7)
-    if ticks:
-        ax.set_xlabel("Residue 63")
-        ax.set_ylabel("Residue 28")
-        cb = plt.colorbar(im, ax=ax, shrink=0.77, pad=0.035)
-        cb.ax.set_title(units, fontsize=8, pad=5)
-    else:
-        ax.set_xticks([])
-        ax.set_yticks([])
+    ax = fig.add_axes(box)
+    im = ax.imshow(m, cmap=diverging, vmin=-lim, vmax=lim, interpolation="nearest")
+    edges = np.cumsum([len(c) for c in CLASSES])[:-1] - 0.5
+    for e in edges:
+        ax.axhline(e, color="white", lw=1.6)
+        ax.axvline(e, color="white", lw=1.6)
+    i, j = (AA.index(a) for a in native)
+    ax.add_patch(Rectangle((j - 0.5, i - 0.5), 1, 1, fill=False, ec="black", lw=1.8, zorder=5))
+    ax.set_xticks(range(20), AA)
+    ax.set_yticks(range(20), AA)
+    ax.tick_params(length=0, pad=2)
     for s in ax.spines.values():
         s.set_visible(False)
-    return im
+    ax.set_xlabel("Residue at site 63", color=site_text[1])
+    ax.set_ylabel("Residue at site 28", color=site_text[0])
+    ax.set_title(title)
+    bar = fig.colorbar(im, cax=fig.add_axes(cax))
+    bar.outline.set_visible(False)
+    bar.set_label(units, fontsize=SMALL)
 
 
-# 1: all eligible mapped contacts for the richest example domain.
-f = plt.figure(figsize=(12, 6.1))
-header(
-    f,
-    "Native contact preference on a protein structure",
-    "2KGT construct  |  All nine eligible double-mutant grids mapped onto the deposited AlphaFold coordinates",
-)
-a = f.add_axes([0.025, 0.20, 0.34, 0.61])
-img(a, "2KGT_a")
-b = f.add_axes([0.355, 0.22, 0.25, 0.57])
-img(b, "2KGT_b")
-f.text(0.19, 0.18, "View 1", ha="center", color=muted)
-f.text(0.48, 0.18, "Rotated view", ha="center", color=muted)
-ax = f.add_axes([0.70, 0.225, 0.265, 0.55])
-p = t[t.domain == "2KGT.pdb"].sort_values("Z")
-labs = [f"{r.aa[0]}{r.i} / {r.aa[1]}{r.j}" for r in p.itertuples()]
-ax.barh(np.arange(len(p)), p.Z, color=cm(np.clip((p.Z + 1.7) / 3.4, 0, 1)), height=0.62)
-ax.set_yticks(np.arange(len(p)), labs, fontsize=9)
-ax.axvline(0, color=muted, lw=0.7)
-ax.set_xlim(-1.85, 2.05)
-ax.set_xlabel("Native preference Z")
-for i, v in enumerate(p.Z):
+def landscape_figure():
+    """1CSQ: one contact and its predicted and measured coupling grids."""
+    r = np.corrcoef(grid.model_R, grid.thermo_dynamics)[0, 1]
+    row = contacts[contacts.domain == "1CSQ.pdb"].iloc[0]
+    assert abs(r - row.matrix_r) < 1e-6
+    fig = plt.figure(figsize=(9, 8.6))
+    ax, at = structure_row(
+        fig,
+        "1CSQ",
+        ["V28", "V63"],
+        ([0.06, 0.55, 0.40, 0.40], [0.5267, 0.55, 0.4333, 0.40]),
+        "V28 and V63 in the 1CSQ fold",
+        "Native side chains up close",
+        SITE_SHIFT["1CSQ"],
+    )
+    x, y = np.array(at(anchors["1CSQ"]["close"]["middle"])) + DISTANCE_SHIFT["1CSQ"]
     ax.text(
-        v + (0.05 if v >= 0 else -0.05),
-        i,
-        f"{v:+.2f}",
-        va="center",
-        ha="left" if v >= 0 else "right",
-        fontsize=9,
-    )
-ax.set_title("Contact-level scores", fontsize=12, fontweight="bold")
-ax.grid(axis="x", alpha=0.15)
-for s in ("left", "bottom"):
-    ax.spines[s].set_visible(False)
-ax.tick_params(axis="y", length=0)
-foot(
-    f,
-    "Teal = favorable native preference; rust = unfavorable. Lines join native Cβ positions (Cα for glycine). Z is unitless, not a measured free energy.",
-)
-save(f, "structural_contact_map.png")
-
-# 2: actual 20 x 20 score residuals compared with experimental coupling.
-f = plt.figure(figsize=(12, 5.75))
-header(
-    f,
-    "From a native contact to a mutational energy landscape",
-    "1CSQ construct  |  V28 / V63  |  400 matched amino-acid combinations",
-)
-a = f.add_axes([0.035, 0.23, 0.29, 0.62])
-img(a, "1CSQ_a")
-f.text(0.18, 0.196, "V28 (blue)  •  V63 (orange)", ha="center", fontsize=11, fontweight="bold")
-f.text(0.18, 0.148, "Contact distance 5.88 Å", ha="center", color=muted, fontsize=10)
-a = f.add_axes([0.365, 0.26, 0.26, 0.55])
-heat(a, "model_R", "Fixed-geometry model", "Model units")
-a = f.add_axes([0.67, 0.26, 0.26, 0.55])
-heat(a, "thermo_dynamics", "Experimental coupling", "kcal/mol")
-f.text(
-    0.65,
-    0.155,
-    "Within-grid Pearson r = 0.426     |     Charge-product comparator r = −0.004",
-    ha="center",
-    fontsize=11,
-    fontweight="bold",
-)
-foot(
-    f,
-    "Selected illustrative grid; the benchmark average across domains was substantially lower (r = 0.165). Independent color limits and units.",
-)
-save(f, "structural_mutation_landscape.png")
-
-# 3: true measured swap contrasts on highlighted native sites.
-f = plt.figure(figsize=(12, 5.9))
-header(
-    f,
-    "Residue-order asymmetry survives a stringent assay screen",
-    "2JTV construct  |  R42 / T50 native sites  |  Illustrative N–G–M swap cycle",
-)
-a = f.add_axes([0.035, 0.20, 0.34, 0.63])
-img(a, "2JTV_a")
-f.text(0.20, 0.165, "R42 (blue)  •  T50 (orange)", ha="center", fontsize=11, fontweight="bold")
-f.text(
-    0.20, 0.122, "Native sites only; mutants not modelled", ha="center", color=muted, fontsize=10
-)
-a = f.add_axes([0.45, 0.29, 0.50, 0.46])
-ys = np.arange(3)
-tv = np.array([w[f"t{k}"] for k in range(1, 4)])
-cv = np.array([w[f"c{k}"] for k in range(1, 4)])
-te = np.array([w[f"t{k}_se"] for k in range(1, 4)])
-ce = np.array([w[f"c{k}_se"] for k in range(1, 4)])
-a.errorbar(tv, ys + 0.13, xerr=1.96 * te, fmt="o", color=teal, capsize=4, label="Trypsin")
-a.errorbar(cv, ys - 0.13, xerr=1.96 * ce, fmt="s", color=rust, capsize=4, label="Chymotrypsin")
-a.axvline(0, color=muted, lw=0.8)
-a.set_yticks(ys, ["NG − GN", "GM − MG", "MN − NM"])
-a.invert_yaxis()
-a.set_xlabel("Swap difference in inferred stability (kcal/mol)")
-a.set_xlim(-0.03, 0.95)
-a.grid(axis="x", alpha=0.18)
-a.legend(loc="lower left", frameon=False, fontsize=10)
-a.set_title(
-    "All three orientations favor the same cycle", loc="left", fontsize=12, fontweight="bold"
-)
-f.text(
-    0.45,
-    0.163,
-    f"Minimum margin: {w.min_z:.2f} SE    |    Pre-conversion K50: {audit.minRaw:.2f} SE",
-    fontsize=10.4,
-    fontweight="bold",
-)
-foot(
-    f,
-    "Error bars are ±1.96 approximate SE, not independent confidence evidence. Both readouts derive from the same assay; no equilibrium validation.",
-)
-save(f, "structural_swap_cycle.png")
-
-# Four-part overview, exact figures, no illustrative molecular asset.
-f = plt.figure(figsize=(13.2, 4.6))
-header(
-    f,
-    "Graphical abstract",
-    "Do native contact energetics explain experimental non-additivity in protein stability?",
-)
-xs = [0.035, 0.28, 0.525, 0.77]
-ws = 0.205
-titles = [
-    "1  Map native contacts",
-    "2  Benchmark coupling",
-    "3  Test swap asymmetry",
-    "4  Audit & decide",
-]
-for x, title in zip(xs, titles):
-    rect = FancyBboxPatch(
-        (x, 0.145),
-        ws,
-        0.655,
-        boxstyle="round,pad=0.012,rounding_size=.012",
-        transform=f.transFigure,
-        fc="#f4f8f9",
-        ec="#cbd9dd",
-        lw=1.1,
-        zorder=-1,
-    )
-    f.add_artist(rect)
-    f.text(x + 0.012, 0.76, title, fontsize=12, fontweight="bold")
-for x in xs[:-1]:
-    f.add_artist(
-        FancyArrowPatch(
-            (x + ws + 0.008, 0.47),
-            (x + ws + 0.032, 0.47),
-            transform=f.transFigure,
-            arrowstyle="-|>",
-            mutation_scale=17,
-            color=muted,
-            lw=1.5,
-        )
-    )
-a = f.add_axes([xs[0] + 0.03, 0.345, 0.145, 0.35])
-img(a, "2KGT_a")
-f.text(
-    xs[0] + ws / 2, 0.275, "282 grids • 112 domains", ha="center", fontweight="bold", fontsize=10
-)
-f.text(xs[0] + ws / 2, 0.205, "Native AWSEM-derived Z", ha="center", fontsize=9, color=muted)
-for j, col in enumerate(["model_R", "thermo_dynamics"]):
-    a = f.add_axes([xs[1] + 0.016 + j * 0.09, 0.39, 0.083, 0.24])
-    a.imshow(matrix(col), cmap=hm)
-    a.axis("off")
-    f.text(
-        xs[1] + 0.057 + j * 0.09,
-        0.35,
-        ["Model", "Experiment"][j],
-        ha="center",
-        fontsize=8.5,
-        color=muted,
-    )
-f.text(xs[1] + ws / 2, 0.275, "Mean r = 0.165", ha="center", fontweight="bold", fontsize=10)
-f.text(xs[1] + ws / 2, 0.205, "Charge baseline r = 0.164", ha="center", fontsize=9, color=muted)
-a = f.add_axes([xs[2] + 0.045, 0.35, 0.117, 0.34])
-a.set_xlim(-0.1, 1.1)
-a.set_ylim(-0.1, 1.1)
-a.axis("off")
-coords = [(0.5, 0.91), (0.13, 0.18), (0.87, 0.18)]
-for i, (x, y) in enumerate(coords):
-    q = coords[(i + 1) % 3]
-    a.add_patch(
-        FancyArrowPatch(
-            (x, y),
-            q,
-            arrowstyle="-|>",
-            mutation_scale=13,
-            lw=1.8,
-            color=teal,
-            shrinkA=15,
-            shrinkB=15,
-        )
-    )
-    a.text(
         x,
         y,
-        "NGM"[i],
+        f"{row.distance:.2f} Å",
         ha="center",
         va="center",
-        fontsize=13,
-        fontweight="bold",
-        bbox=dict(boxstyle="circle,pad=.25", fc="white", ec=teal),
+        fontsize=SMALL,
+        color="white",
+        **HALO,
     )
-f.text(xs[2] + ws / 2, 0.275, "654 screened cycles", ha="center", fontweight="bold", fontsize=10)
-f.text(xs[2] + ws / 2, 0.205, "Two protease readouts", ha="center", fontsize=9, color=muted)
-f.text(xs[3] + ws / 2, 0.59, "654 → 50", ha="center", fontsize=22, fontweight="bold", color=teal)
-f.text(xs[3] + ws / 2, 0.49, "conservative filters", ha="center", fontsize=9, color=muted)
-f.text(
-    xs[3] + ws / 2,
-    0.39,
-    "0 cycles with complete repeats",
-    ha="center",
-    fontsize=9.2,
-    fontweight="bold",
-)
-f.text(
-    xs[3] + ws / 2,
-    0.275,
-    "No reliable structural gain",
-    ha="center",
-    fontweight="bold",
-    fontsize=9.5,
-)
-f.text(xs[3] + ws / 2, 0.205, "Archive exploratory findings", ha="center", fontsize=9, color=muted)
-foot(
-    f,
-    "Study data: Tsuboyama et al. (2023). Assay-level observations are not independent thermodynamic validation.",
-)
-save(f, "graphical_abstract.png")
+    kw = dict(native=row.aa)
+    heat(
+        fig, [0.06, 0.07, 0.345, 0.361], [0.413, 0.07, 0.012, 0.361],
+        "model_R", "Predicted coupling", "Model units", **kw,
+    )  # fmt: skip
+    heat(
+        fig, [0.555, 0.07, 0.345, 0.361], [0.908, 0.07, 0.012, 0.361],
+        "thermo_dynamics", f"Experimental coupling (r = {r:.2f})", "kcal/mol", **kw,
+    )  # fmt: skip
+    return save(fig, "structural_mutation_landscape.png")
+
+
+def swap_figure():
+    """2JTV: the native sites, the three swaps and their measured differences."""
+    fig = plt.figure(figsize=(9, 7.6))
+    ax, at = structure_row(
+        fig,
+        "2JTV",
+        ["R42", "T50"],
+        ([0.03, 0.49, 0.47, 0.45], [0.5393, 0.49, 0.4307, 0.45]),
+        "Sites 42 and 50 in the 2JTV fold",
+        "Native side chains up close",
+        SITE_SHIFT["2JTV"],
+    )
+    row = contacts[contacts.domain == "2JTV.pdb"].iloc[0]
+    x, y = np.array(at(anchors["2JTV"]["close"]["middle"])) + DISTANCE_SHIFT["2JTV"]
+    ax.text(
+        x,
+        y,
+        f"{row.distance:.2f} Å",
+        ha="center",
+        va="center",
+        fontsize=SMALL,
+        color="white",
+        **HALO,
+    )
+
+    swaps = ["NG", "GM", "MN"]
+    ax = fig.add_axes([0.03, 0.085, 0.36, 0.31])
+    ax.set(xlim=(0, 10), ylim=(2.6, -0.75))
+    ax.axis("off")
+    ax.set_title("Each swap exchanges the two residues")
+    for k, pair in enumerate(swaps):
+        for x0, letters in ((1.0, pair), (6.4, pair[::-1])):
+            ax.plot([x0 + 0.5, x0 + 2.1], [k, k], color=muted, lw=1.5, zorder=1)
+            for dx, a, color in zip((0.4, 2.2), letters, site_text):
+                ax.text(
+                    x0 + dx, k, a, ha="center", va="center", color="white", fontweight="bold",
+                    bbox=dict(boxstyle="circle,pad=0.32", fc=color, ec="none"),
+                )  # fmt: skip
+        ax.text(5.0, k, "minus", ha="center", va="center", fontsize=SMALL)
+    for x0 in (1.0, 6.4):
+        for dx, n, color in zip((0.4, 2.2), (42, 50), site_text):
+            ax.text(x0 + dx, -0.52, n, ha="center", va="center", color=color, fontsize=SMALL)
+
+    ax = fig.add_axes([0.45, 0.085, 0.52, 0.31])
+    for key, name, marker, color, dy in (
+        ("t", "Trypsin", "o", navy, -0.13),
+        ("c", "Chymotrypsin", "s", "#8a4fa3", 0.13),
+    ):
+        v = np.array([cycle[f"{key}{k}"] for k in (1, 2, 3)])
+        se = np.array([cycle[f"{key}{k}_se"] for k in (1, 2, 3)])
+        y = np.arange(3) + dy
+        ax.errorbar(v, y, xerr=1.96 * se, fmt=marker, color=color, ms=6, capsize=3, lw=1.5)
+        ax.text(v[0], y[0] - 0.13, name, color=color, ha="center", va="bottom", fontsize=SMALL)
+    ax.axvline(0, color=muted, lw=0.8)
+    ax.set(ylim=(2.6, -0.75), xlim=(-0.04, 1.0), yticks=[], xticks=np.arange(0, 1.01, 0.2))
+    ax.spines["left"].set_visible(False)
+    ax.grid(axis="x", alpha=0.2)
+    ax.set_xlabel("Stability difference, kcal/mol (bars: ±1.96 approximate SE)")
+    ax.set_title("All three differences are positive with both proteases")
+    return save(fig, "structural_swap_cycle.png")
+
+
+def abstract_figure():
+    """Visual summary at 183 mm width; every number is an archived result."""
+    installed = {font.name for font in fontManager.ttflist}
+    wanted = ["Arial", "Helvetica", "Liberation Sans", "DejaVu Sans"]
+    fonts = [name for name in wanted if name in installed]
+    with plt.rc_context({"font.family": fonts, "font.size": 7, "axes.linewidth": 0.6}):
+        return save(draw_abstract(), "graphical_abstract.png", dpi=400)
+
+
+def draw_abstract():
+    W, H = 7.2, 4.75
+    f = plt.figure(figsize=(W, H))
+
+    def box(x, y, w, h):
+        return [x / W, y / H, w / W, h / H]
+
+    def heading(letter, x, y, text):
+        f.text(x / W, y / H, letter, fontsize=9, fontweight="bold", va="baseline")
+        f.text((x + 0.16) / W, y / H, text, fontsize=8, va="baseline")
+
+    f.text(
+        0.5,
+        4.52 / H,
+        "Do native contact energetics explain non-additive stability in double mutants?",
+        fontsize=10.5,
+        fontweight="bold",
+        ha="center",
+        va="center",
+    )
+
+    # a: the native pair whose grids are shown in b
+    heading("a", 0.12, 4.13, "One native contact")
+    ax, at = render(f, box(0.12, 2.2, 2.096, 1.85), "1CSQ_close", crop=False)
+    for p, text, color, shift in zip(
+        anchors["1CSQ"]["close"]["sites"], ["V28", "V63"], site_light, [(-300, 20), (-40, -125)]
+    ):
+        x, y = np.array(at(p)) + shift
+        ax.text(x, y, text, color=color, fontsize=8, fontweight="bold", ha="center", va="center")
+    f.add_artist(
+        FancyArrowPatch(
+            (2.28 / W, 3.125 / H), (2.52 / W, 3.125 / H), transform=f.transFigure,
+            arrowstyle="-|>", mutation_scale=9, color=muted, lw=1,
+        )
+    )  # fmt: skip
+
+    # b: predicted and experimental coupling for all 400 residue pairs
+    r = np.corrcoef(grid.model_R, grid.thermo_dynamics)[0, 1]
+    heading("b", 2.72, 4.13, "Predicted coupling")
+    f.text(5.12 / W, 4.13 / H, "Experimental coupling", fontsize=8)
+    f.text(6.97 / W, 4.13 / H, f"r = {r:.2f}", fontsize=7, ha="right", color=muted)
+    edges = np.cumsum([0] + [len(c) for c in CLASSES])
+    centers = (edges[:-1] + edges[1:]) / 2 - 0.5
+    for x, col in ((2.98, "model_R"), (5.12, "thermo_dynamics")):
+        m = matrix(col)
+        lim = np.nanmax(np.abs(m.values))
+        ax = f.add_axes(box(x, 2.2, 1.85, 1.85))
+        ax.imshow(m, cmap=diverging, vmin=-lim, vmax=lim, interpolation="nearest")
+        for e in edges[1:-1] - 0.5:
+            ax.axhline(e, color="white", lw=1)
+            ax.axvline(e, color="white", lw=1)
+        k = AA.index("V")
+        ax.add_patch(Rectangle((k - 0.5, k - 0.5), 1, 1, fill=False, ec="black", lw=1, zorder=5))
+        ax.set_xticks(centers, CLASSES, fontsize=7)
+        ax.set_yticks(centers, CLASSES if col == "model_R" else [], fontsize=7, rotation=90)
+        ax.tick_params(length=0, pad=2)
+        for label in ax.get_yticklabels():
+            label.set_va("center")
+        ax.spines[:].set_visible(False)
+        ax.set_xlabel("Residue at site 63", color=site_text[1], labelpad=2)
+        if col == "model_R":
+            ax.set_ylabel("Residue at site 28", color=site_text[0], labelpad=2)
+
+    # c: the same comparison averaged over the benchmark
+    summary = pd.read_csv(ROOT.parent / "results" / "summary.csv")
+    summary = summary[(summary.scope == "expanded") & (summary.block == "cluster")]
+    summary = summary.set_index("metric")
+    heading("c", 0.12, 1.66, "No better than charge")
+    ax = f.add_axes(box(0.55, 0.78, 1.45, 0.76))
+    for x, (key, color) in enumerate((("matrix_r", navy), ("charge_r", "#9fb1bb"))):
+        v = summary.loc[key]
+        ax.bar(x, v.estimate, color=color, width=0.56)
+        ax.errorbar(
+            x, v.estimate, [[v.estimate - v.lo], [v.hi - v.estimate]],
+            color="black", capsize=2.5, lw=0.8, capthick=0.8,
+        )  # fmt: skip
+    ax.set(xlim=(-0.55, 1.55), ylim=(0, 0.21), yticks=[0, 0.05, 0.1, 0.15, 0.2])
+    ax.set_xticks([0, 1], ["Contact model", "Charge only"], fontsize=7, color=navy)
+    ax.tick_params(axis="y", labelsize=7, length=2, width=0.6)
+    ax.tick_params(axis="x", length=0)
+    ax.set_ylabel("Mean r, 282 grids", labelpad=2)
+
+    # d: a swap cycle
+    heading("d", 2.72, 1.66, "Residue swaps form cycles")
+    ax = f.add_axes(box(2.86, 0.55, 1.45, 1.05), xlim=(0, 1.45), ylim=(0, 1.05))
+    ax.axis("off")
+    corners = [(0.725, 0.86), (0.27, 0.17), (1.18, 0.17)]
+    for a, b in zip(corners, corners[1:] + corners[:1]):
+        ax.add_patch(
+            FancyArrowPatch(
+                a,
+                b,
+                arrowstyle="-|>",
+                mutation_scale=10,
+                lw=1.3,
+                color=muted,
+                shrinkA=11,
+                shrinkB=11,
+            )
+        )
+    for (x, y), letter in zip(corners, "NGM"):
+        ax.text(
+            x, y, letter, fontsize=8, fontweight="bold", color="white", ha="center", va="center",
+            bbox=dict(boxstyle="circle,pad=0.32", fc=navy, ec="none"),
+        )  # fmt: skip
+
+    # e: cycles left after each cumulative filter, from docs/closeout.md
+    heading("e", 4.72, 1.66, "Few survive, none fully repeated")
+    ax = f.add_axes(box(5.72, 0.55, 1.2, 1.03))
+    steps = [
+        ("Both proteases", 654),
+        ("K50 agrees", 433),
+        ("High quality", 272),
+        ("Small correction", 135),
+        ("No K, R, F, W, Y", 50),
+        ("Fully repeated", 0),
+    ]
+    n = np.array([v for _, v in steps])
+    ax.barh(range(len(n)), n, height=0.66, color=["#9fb1bb"] * 4 + [navy] * 2)
+    for y, v in enumerate(n):
+        ax.text(v + 14, y, v, va="center", fontsize=7)
+    ax.set(xlim=(0, 760), ylim=(5.5, -0.5), xticks=[])
+    ax.set_yticks(range(len(n)), [t for t, _ in steps], fontsize=7, color=navy)
+    ax.tick_params(length=0, pad=3)
+    ax.spines["bottom"].set_visible(False)
+
+    # shared color key for the grids
+    ax = f.add_axes(box(W / 2 - 0.6, 0.2, 1.2, 0.09))
+    ax.imshow(np.linspace(-1, 1, 256)[None], cmap=diverging, aspect="auto")
+    ax.axis("off")
+    f.text((W / 2 - 0.68) / W, 0.245 / H, "Disfavored pair", ha="right", va="center")
+    f.text((W / 2 + 0.68) / W, 0.245 / H, "Favored pair", ha="left", va="center")
+    return f
+
+
+if __name__ == "__main__":
+    contact_figure()
+    landscape_figure()
+    swap_figure()
+    abstract_figure()

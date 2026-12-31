@@ -4,6 +4,8 @@ This exploratory study compares a fixed-geometry, AWSEM-derived contact potentia
 
 ![Graphical abstract of the research workflow and decision audit](figures/graphical_abstract.png)
 
+<sub>**a**, The V28–V63 contact in the 1CSQ AlphaFold model. **b**, Its predicted and experimental coupling for all 400 residue pairs, grouped by chemistry. Black outlines mark the native pair; each grid is scaled to its own maximum. This grid agrees better than average. **c**, Mean within-domain correlation across the benchmark, with 95% cluster intervals. **d**, Example swap cycle, 2JTV sites 42 and 50. **e**, Swap cycles left after each cumulative filter. No surviving cycle had complete repeat coverage, so this is missing validation, not failed replication.</sub>
+
 ## Findings
 
 | Analysis | Result | Interpretation |
@@ -23,15 +25,15 @@ Grids, cells and triangles overlap, so they are not independent replicates. The 
 
 Structures are the study's AlphaFold models, chosen for illustration. [Provenance and rendering](visualization/README.md).
 
-**Native contact preference, 2KGT.** Colors show the native preference Z for nine analysed contacts, not a measured free energy.
+**Native contact preference, 2KGT.** Numbered contacts match the bars; teal is favored and rust disfavored. Z is a model score, not a measured free energy.
 
 ![Native preference scores mapped on the 2KGT structure](figures/structural_contact_map.png)
 
-**Model versus experiment, 1CSQ V28/V63.** Agreement here is stronger than the benchmark average. Color scales are independent.
+**Model versus experiment, 1CSQ V28/V63.** The black outline marks the native pair. Agreement here (r = 0.43) is stronger than the benchmark average (0.165), and the two color scales are independent.
 
 ![V28 and V63 structural contact with predicted and experimental coupling matrices](figures/structural_mutation_landscape.png)
 
-**Swap cycle, 2JTV R42/T50.** The N–G–M ordering survived the assay-level filters. The structure is the native construct; mutants were not modelled.
+**Swap cycle, 2JTV R42/T50.** Swapping the residues at the two sites changes inferred stability in a consistent N–G–M cycle, which survived the assay-level filters. The structure is the native construct; mutants were not modelled.
 
 ![R42 and T50 structural context with measured swap differences](figures/structural_swap_cycle.png)
 
