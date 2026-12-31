@@ -1,0 +1,15 @@
+__pycache__/
+*.py[cod]
+.venv/
+analysis/*.csv
+analysis/*.csv.gz
+analysis/*.pkl
+analysis/*.npy
+analysis/*.npz
+analysis/*.log
+analysis/*.png
+analysis/*.html
+analysis/*.json
+analysis/*.zip
+analysis/*.txt
+analysis/resamples/
