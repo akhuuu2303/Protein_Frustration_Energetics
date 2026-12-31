@@ -8,7 +8,7 @@ This repository follows that idea from start to finish. A fixed-geometry, AWSEM-
 
 ![Graphical abstract of the research workflow and decision audit](figures/graphical_abstract.png)
 
-<sub>**a**, The V28–V63 contact in the 1CSQ AlphaFold model. **b**, Its predicted and experimental coupling for all 400 residue pairs, grouped by chemistry. Black outlines mark the native pair; each grid is scaled to its own maximum. This grid agrees better than average. **c**, Mean within-domain correlation across the benchmark, with 95% cluster intervals. **d**, Example swap cycle, 2JTV sites 42 and 50. **e**, Swap cycles left after each cumulative filter. No surviving cycle had complete repeat coverage, so this is missing validation, not failed replication.</sub>
+<sub>**a**, The V28–V63 contact in the 1CSQ AlphaFold model. **b**, Its predicted and experimental coupling for all 400 residue pairs, grouped by chemistry. Black outlines mark the native pair; each grid is scaled to its own maximum. This grid agrees better than average. **c**, Mean within-domain correlation across the benchmark, with 95% cluster intervals. **d**, Example swap cycle, 2JTV sites 42 and 50. **e**, Swap cycles left after each cumulative filter. No surviving cycle had complete repeat coverage, this can be attributed to missing validation, not failed replication.</sub>
 
 ## 1. Scoring a native contact
 
