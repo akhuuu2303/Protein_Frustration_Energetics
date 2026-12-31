@@ -10,6 +10,10 @@ Can a native protein's local energetic frustration explain non-additive stabilit
 
 This repository is a research archive, not a validated prediction tool or a peer-reviewed publication. The study was closed after the final audit because the surviving observations lacked independent equilibrium validation and a robust structural predictor.
 
+## Graphical abstract
+
+![Graphical abstract of the research workflow and decision audit](figures/graphical_abstract.png)
+
 ## Principal findings
 
 | Analysis | Result | Interpretation |
@@ -24,6 +28,30 @@ This repository is a research archive, not a validated prediction tool or a peer
 | Final assay audit | 50 cycles survived nested conservative filters; none had complete repeat-series coverage | Missing independent validation, not 50 failed replications. |
 
 All intervals and comparisons refer to the original exploratory analysis. Grids, cells and triangles overlap and are not independent biological replicates. The two proteases are complementary readouts of the same assay. Neither assay agreement nor the surviving cycles establish a new folding mechanism.
+
+## Structural visualizations
+
+### 1. Native contact energy mapping — 2KGT
+
+![Native preference scores mapped on the 2KGT structure](figures/structural_contact_map.png)
+
+The nine analysed contacts are mapped onto the study's AlphaFold model. The line colors represent the AWSEM-derived native preference Z for each pair, not an atom-level electrostatic potential or experimentally measured free energy.
+
+### 2. Model versus experimental mutational landscape — 1CSQ
+
+![V28 and V63 structural contact with predicted and experimental coupling matrices](figures/structural_mutation_landscape.png)
+
+V28 and V63 mark the native positions underlying a 20 × 20 double-mutant grid. The experimental and fixed-geometry model residuals are displayed on independent color scales. This deliberately illustrative grid has stronger agreement than the overall benchmark.
+
+### 3. Structural context of a swap cycle — 2JTV
+
+![R42 and T50 structural context with measured swap differences](figures/structural_swap_cycle.png)
+
+The N–G–M cyclic ordering survived conservative assay-level filters. The rendered structure is the native construct, not a predicted structure of the mutants. Neither the shared protease readouts nor the stress-test results establish a physical coupling mechanism.
+
+The figures use the original study's deposited models and archived numerical outputs. See [visualization/](visualization/) for exact plotted data and rendering instructions.
+
+## Additional statistical figures
 
 ![Native orientation and exchange asymmetry results](figures/placement.png)
 
@@ -42,7 +70,8 @@ All intervals and comparisons refer to the original exploratory analysis. Grids,
 - [analysis/](analysis/) — original computational scripts, including model fitting, sensitivity analyses and checks.
 - [results/](results/) — selected numerical tables from the completed analyses.
 - [docs/](docs/) — stage-specific methods, original planning notes and [final decision audit](docs/Closeout.md).
-- [figures/](figures/) — selected original figures.
+- [figures/](figures/) — graphical abstract, structural maps and statistical figures.
+- [visualization/](visualization/) — PyMOL and figure composition scripts with exact plotted data.
 - [sources.csv](sources.csv) — source URLs, local filenames and SHA-256 hashes.
 - [Reproduction guide](docs/REPRODUCE.md) — setup and execution order from source data.
 
