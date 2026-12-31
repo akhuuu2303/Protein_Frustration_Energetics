@@ -1,6 +1,4 @@
-# Protein Frustration Energetics
-
-Can a native protein's local energetic frustration explain non-additive stability changes in double mutants, beyond simple chemistry and proximity?
+**Can a native protein's local energetic frustration explain non-additive stability changes in double mutants, beyond simple chemistry and proximity?**
 
 This exploratory study compares a fixed-geometry, AWSEM-derived contact potential on AlphaFold models with the stability data of [Tsuboyama et al. (2023)](https://doi.org/10.1038/s41586-023-06328-6). **In short:** the model did no better than simple charge chemistry. Both proteases share a residue-order asymmetry, but structural features did not predict it and it has no independent equilibrium validation. The project is closed and archived; it is not a validated predictor or a peer-reviewed publication.
 
