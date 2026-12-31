@@ -1,4 +1,4 @@
-> Historical methods notes. For this repository, use the [reproduction guide](REPRODUCE.md). The original archive descriptions refer to intermediates not shipped here.
+> Historical methods notes. For this repository, use the [reproduction guide](../reproduce.md). The original archive descriptions refer to intermediates not shipped here.
 
 # Phase 2C | Structural determinants | 30 December 2026
 Extract in a new working directory. Use the Python environment in requirements.txt. Set OPENBLAS_NUM_THREADS and OMP_NUM_THREADS to 1. Run features2c.py, test2c.py, audit2c.py, refit2c.py, alphabet2c.py, channels2c.py and deliver2c.py in order. features2c.py reads AlphaFold_model_PDBs.zip from Downloads and verifies it against sources.csv. To use the included features skip this script. Prior phase derivatives are packaged. See Phase_2_analysis.zip and the original follow-up for raw input processing. The report narrative is for this snapshot only.

@@ -1,4 +1,4 @@
-> Historical methods notes. For this repository, use the [reproduction guide](REPRODUCE.md). The original archive descriptions refer to intermediates not shipped here.
+> Historical methods notes. For this repository, use the [reproduction guide](../reproduce.md). The original archive descriptions refer to intermediates not shipped here.
 
 # Phases 2A and 2B | 30 Dec 2026
 Run in the extraction directory using Python and requirements.txt. Set OPENBLAS_NUM_THREADS and OMP_NUM_THREADS to 1. Order of scripts is links2.py, order2.py, duplicates2.py, noise2.py, stats2.py, check2.py and deliver2.py. The last script packages this snapshot under ../outputs/Phase_2A_2B with a manually written report specific to these numbers. Only duplicates2.py needs the source Processed_K50_dG_datasets.zip in your Downloads folder (sources.csv). The paired empirical noise samples it produces are supplied as errors.npy. The original pilot and follow-up archives document input alignment. fixed.npy stores the four matrices from model.py G (direct, protein, water and negative charge product in ARNDCQEGHILKMFPSTWYV order).
