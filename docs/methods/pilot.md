@@ -1,4 +1,4 @@
-> Historical methods notes. For this repository, use the [reproduction guide](REPRODUCE.md). The original archive descriptions refer to intermediates not shipped here.
+> Historical methods notes. For this repository, use the [reproduction guide](../reproduce.md). The original archive descriptions refer to intermediates not shipped here.
 
 # Reproducing the exploratory pilot
 29 December 2026 • Python 3.13.14 on Windows • CPU only
