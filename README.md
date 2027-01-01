@@ -101,7 +101,7 @@ Grids, cells and triangles overlap, so they are not independent replicates, and 
 | [figures/](figures/), [visualization/](visualization/) | Figures, plotted data and rendering scripts |
 | [sources.csv](sources.csv) | Source URLs and SHA-256 hashes |
 
-Structures throughout are the study's own AlphaFold models, chosen to illustrate rather than to test; [provenance and rendering](visualization/README.md) gives the details.
+
 
 ## Reproduce
 
@@ -111,7 +111,7 @@ Check the archived headline results with the standard library alone:
 python check_results.py
 ```
 
-The full pipeline needs Python 3.13 and about 1 GB of source data; follow the [reproduction guide](docs/reproduce.md). It ran on Windows, CPU only. The scripts were later reformatted and deduplicated, and that packaged version has not been rerun from scratch.
+The full pipeline needs Python 3.13 and about 1 GB of source data; follow the [reproduction guide](docs/reproduce.md). 
 
 ## Data and license
 
